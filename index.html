@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lamvex</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#141a2e;--panel:#1f2743;--text:#eef1ff;--mute:#9aa3c7;--hi:#ffb02e}
+*{box-sizing:border-box;margin:0}
+body{font-family:Cairo,sans-serif;background:var(--bg);color:var(--text);height:100dvh;display:flex;flex-direction:column}
+button,input{font:inherit;border:0;border-radius:10px;padding:10px 16px}
+button{background:var(--hi);color:#141a2e;font-weight:700}
+[hidden]{display:none!important}
+#login{margin:auto;text-align:center;padding:24px}
+h1{font-size:3rem;font-weight:900}
+#login p{color:var(--mute);margin-bottom:24px}
+#chat{flex:1;display:flex;flex-direction:column;min-height:0}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--panel)}
+#list{flex:1;overflow-y:auto;padding:14px}
+.msg{margin-bottom:12px;overflow-wrap:anywhere}
+.msg b{color:var(--hi);display:block;font-size:.85rem}
+form{display:flex;gap:8px;padding:10px;background:var(--panel)}
+input{flex:1;min-width:0;background:var(--bg);color:var(--text)}
+</style>
+</head>
+<body>
+<section id="login">
+  <h1>Lamvex</h1>
+  <p>مكان الجيمرز للكلام واللعب</p>
+  <button id="in">ادخل بحساب Google</button>
+</section>
+<section id="chat" hidden>
+  <header><strong># العامة</strong><button id="out">خروج</button></header>
+  <div id="list"></div>
+  <form id="form">
+    <input id="text" maxlength="500" placeholder="اكتب رسالة" autocomplete="off">
+    <button>إرسال</button>
+  </form>
+</section>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getFirestore, collection, addDoc, query, orderBy, limitToLast, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAK7_qkoaOKY0ro7MTACYGSFLkI2VqNkpY",
+  authDomain: "lamvex-d3043.firebaseapp.com",
+  projectId: "lamvex-d3043",
+  storageBucket: "lamvex-d3043.firebasestorage.app",
+  messagingSenderId: "117402751413",
+  appId: "1:117402751413:web:d00d80164f548c3f3789fc"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const messages = collection(db, "messages");
+let stop;
+
+$("in").onclick = () => signInWithPopup(auth, new GoogleAuthProvider())
+  .catch(e => alert("تعذر الدخول: " + e.code));
+$("out").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  $("login").hidden = !!user;
+  $("chat").hidden = !user;
+  if (stop) stop();
+  $("list").textContent = "";
+  if (!user) return;
+  stop = onSnapshot(query(messages, orderBy("at"), limitToLast(100)), snap => {
+    $("list").replaceChildren(...snap.docs.map(d => {
+      const m = d.data(), row = document.createElement("div"), name = document.createElement("b");
+      row.className = "msg";
+      name.textContent = m.name;
+      row.append(name, m.text);
+      return row;
+    }));
+    $("list").scrollTop = $("list").scrollHeight;
+  }, e => alert("تعذر تحميل الرسائل: " + e.code));
+});
+
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("text").value = "";
+  addDoc(messages, {
+    text,
+    uid: auth.currentUser.uid,
+    name: auth.currentUser.displayName || "لاعب",
+    at: serverTimestamp()
+  }).catch(err => alert("لم تُرسل: " + err.code));
+};
+</script>
+</body>
+</html>
